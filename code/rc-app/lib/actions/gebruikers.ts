@@ -4,7 +4,12 @@ import prisma from '@/lib/prisma'
 import { getServerActionUser } from '@/lib/auth-server'
 import { hashPassword } from '@/lib/password'
 import { revalidatePath } from 'next/cache'
+import { Prisma } from '@prisma/client'
 import crypto from 'node:crypto'
+
+function isUniqueConstraintError(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
+}
 
 interface CreateGebruikerInput {
   gebruikerNaam: string
@@ -94,6 +99,9 @@ export async function createGebruiker(data: CreateGebruikerInput) {
       return { success: true, gebruiker }
     }
   } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      return { success: false, error: 'Deze gebruikersnaam is al in gebruik' }
+    }
     console.error('Error creating gebruiker:', error)
     return { success: false, error: 'Failed to create gebruiker' }
   }
@@ -131,6 +139,9 @@ export async function updateGebruiker(
     revalidatePath('/admin/gebruikers')
     return { success: true, gebruiker }
   } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      return { success: false, error: 'Deze gebruikersnaam is al in gebruik' }
+    }
     console.error('Error updating gebruiker:', error)
     return { success: false, error: 'Failed to update gebruiker' }
   }

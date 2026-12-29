@@ -15,7 +15,7 @@ export default function AdminDashboard() {
   const [isSaving, setIsSaving] = useState(false);
 
   const adminSections = [
-    { title: 'CaféDagen', href: '/admin/cafedagen' },
+    { title: 'Cafédagen', href: '/admin/cafedagen' },
     { title: 'Gebruikers', href: '/admin/gebruikers' },
     { title: 'Afdelingen', href: '/admin/afdelingen' },
     { title: 'Materialen', href: '/admin/materialen' },

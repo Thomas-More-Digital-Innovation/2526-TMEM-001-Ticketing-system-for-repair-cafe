@@ -2,39 +2,23 @@
 
 import { useState } from 'react';
 import Input from '../../components/Input';
+import Button from '../../components/Button';
 import Table from '../../components/Table';
 import ConfirmModal from '../../components/ConfirmModal';
 import VoorwerpEditModal from '../../components/modals/VoorwerpEditModal';
+import VoorwerpDetailsModal from '../../components/modals/VoorwerpDetailsModal';
 import { printVoorwerpTicket, updateVoorwerp } from '@/lib/actions/voorwerpen';
-import { Printer } from '@deemlol/next-icons';
-
-interface Voorwerp {
-    voorwerpId: number;
-    volgnummer: string;
-    aanmeldingsDatum: Date;
-    aanmeldingsTijd: Date;
-    voorwerpBeschrijving: string | null;
-    klachtBeschrijving: string | null;
-    advies?: string | null;
-    afdeling: { naam: string; afdelingId: number };
-    voorwerpStatus: { naam: string; voorwerpStatusId: number };
-}
+import type { getVoorwerpen } from '@/lib/data/voorwerpen';
+import { formatDate, formatRepairStatus, formatTime, voorwerpenToCsv, type VoorwerpDetails } from '@/lib/voorwerpenExport';
+import { Eye, Printer } from '@deemlol/next-icons';
 
 interface VoorwerpenClientProps {
-    readonly voorwerpen: Voorwerp[];
+    readonly voorwerpen: Awaited<ReturnType<typeof getVoorwerpen>>;
     readonly afdelingen: { afdelingId: number; naam: string }[];
     readonly statuses: { voorwerpStatusId: number; naam: string }[];
 }
 
-interface TableRow {
-    volgnummer: string;
-    registrationDate: string;
-    registrationTime: string;
-    department: string;
-    description: string;
-    problem: string;
-    advice: string;
-    status: string;
+interface TableRow extends VoorwerpDetails {
     departmentId: number;
     statusId: number;
 }
@@ -44,6 +28,7 @@ export default function VoorwerpenClient({ voorwerpen, afdelingen, statuses }: V
     const [showEditModal, setShowEditModal] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [selectedItem, setSelectedItem] = useState<TableRow | null>(null);
+    const [detailsItem, setDetailsItem] = useState<TableRow | null>(null);
     const [modalTitle, setModalTitle] = useState('Voorwerp bewerken');
     const [printingVolgnummer, setPrintingVolgnummer] = useState<string | null>(null);
     const [showPrintFeedbackModal, setShowPrintFeedbackModal] = useState(false);
@@ -53,6 +38,8 @@ export default function VoorwerpenClient({ voorwerpen, afdelingen, statuses }: V
     const columns = [
         { key: 'registrationDate', header: 'Aanmeldingsdatum' },
         { key: 'registrationTime', header: 'Aanmeldingsuur' },
+        { key: 'customerName', header: 'Klant' },
+        { key: 'customerPhone', header: 'Telefoonnummer' },
         { key: 'department', header: 'Afdeling' },
         { key: 'description', header: 'Beschrijving' },
         { key: 'problem', header: 'Probleem/Klacht' },
@@ -61,7 +48,7 @@ export default function VoorwerpenClient({ voorwerpen, afdelingen, statuses }: V
     ];
 
     const renderCell = (key: string, value: any) => {
-        if ((key === 'description' || key === 'problem') && (!value || String(value).trim() === '')) {
+        if ((key === 'description' || key === 'problem' || key === 'customerPhone') && (!value || String(value).trim() === '')) {
             return '-';
         }
         return value;
@@ -70,22 +57,45 @@ export default function VoorwerpenClient({ voorwerpen, afdelingen, statuses }: V
     // Transform data for table
     const tableData: TableRow[] = voorwerpen.map((voorwerp) => ({
         volgnummer: voorwerp.volgnummer,
-        registrationDate: new Date(voorwerp.aanmeldingsDatum).toLocaleDateString('nl-NL'),
-        registrationTime: new Date(voorwerp.aanmeldingsTijd).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
+        registrationDate: formatDate(voorwerp.aanmeldingsDatum),
+        registrationTime: formatTime(voorwerp.aanmeldingsTijd),
+        cafedag: voorwerp.cafedagVoorwerp
+            .map(({ cafedag }) => `${cafedag.cafe.naam} (${formatDate(cafedag.startDatum)})`)
+            .join(', '),
+        customerName: voorwerp.klant.klantnaam,
+        customerPhone: voorwerp.klant.telNummer || '',
+        customerType: voorwerp.klant.klantType.naam,
         department: voorwerp.afdeling.naam,
         description: voorwerp.voorwerpBeschrijving || '',
         problem: voorwerp.klachtBeschrijving || '',
         advice: voorwerp.advies || '',
         status: voorwerp.voorwerpStatus.naam,
+        repairStatus: formatRepairStatus(voorwerp.reparatieStatus?.status),
+        materials: voorwerp.gebruikteMaterialen
+            .map(({ aantal, materiaal }) => `${aantal}x ${materiaal.naam}`)
+            .join(', '),
+        deliveredAt: voorwerp.klaarDuur
+            ? `${formatDate(voorwerp.klaarDuur)} ${formatTime(voorwerp.klaarDuur)}`
+            : '',
         departmentId: voorwerp.afdeling.afdelingId,
         statusId: voorwerp.voorwerpStatus.voorwerpStatusId,
     }));
 
+    const normalizedSearch = searchTerm.toLowerCase();
     const filteredData = tableData.filter((item) =>
-        item.volgnummer.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (item.description || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (item.problem || '').toLowerCase().includes(searchTerm.toLowerCase())
+        [item.volgnummer, item.description, item.problem, item.customerName, item.customerPhone]
+            .some((value) => value.toLowerCase().includes(normalizedSearch))
     );
+
+    const handleExport = () => {
+        const blob = new Blob([voorwerpenToCsv(filteredData)], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `voorwerpen-${new Date().toLocaleDateString('sv-SE')}.csv`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+    };
 
     const handleEdit = (item: TableRow) => {
         setSelectedItem(item);
@@ -161,15 +171,23 @@ export default function VoorwerpenClient({ voorwerpen, afdelingen, statuses }: V
             {/* Content */}
             <div className="flex flex-col gap-2.5 px-2.5 lg:px-24">
                 {/* Search */}
-                <div className="flex flex-col lg:flex-row items-start gap-2.5">
+                <div className="flex flex-col lg:flex-row items-start lg:items-end gap-2.5">
                     <div className="flex-1 w-full">
                         <Input
                             label="Zoeken"
-                            placeholder="Volgnummer of beschrijving"
+                            placeholder="Volgnummer, beschrijving of klant"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
+                    <Button
+                        variant="primary"
+                        className="h-10"
+                        onClick={handleExport}
+                        disabled={filteredData.length === 0}
+                    >
+                        Exporteren naar CSV
+                    </Button>
                 </div>
 
                 {/* Table */}
@@ -178,24 +196,36 @@ export default function VoorwerpenClient({ voorwerpen, afdelingen, statuses }: V
                         columns={columns}
                         data={filteredData}
                         onEdit={handleEdit}
-                        renderActions={(item) => (
-                            <button
-                                onClick={() => handlePrintTicket(item as TableRow)}
-                                className="cursor-pointer"
-                                disabled={printingVolgnummer === (item as TableRow).volgnummer}
-                                title="Print ticket"
-                                aria-label="Print ticket"
-                            >
-                                <Printer
-                                    size={24}
-                                    color={printingVolgnummer === (item as TableRow).volgnummer ? '#777777' : '#000000'}
-                                />
-                            </button>
+                        renderActions={(item: TableRow) => (
+                            <>
+                                <button
+                                    onClick={() => setDetailsItem(item)}
+                                    className="cursor-pointer"
+                                    title="Details bekijken"
+                                    aria-label="Details bekijken"
+                                >
+                                    <Eye size={24} color="#000000" />
+                                </button>
+                                <button
+                                    onClick={() => handlePrintTicket(item)}
+                                    className="cursor-pointer"
+                                    disabled={printingVolgnummer === item.volgnummer}
+                                    title="Print ticket"
+                                    aria-label="Print ticket"
+                                >
+                                    <Printer
+                                        size={24}
+                                        color={printingVolgnummer === item.volgnummer ? '#777777' : '#000000'}
+                                    />
+                                </button>
+                            </>
                         )}
                         renderCell={renderCell}
                         />
                 </div>
             </div>
+
+            <VoorwerpDetailsModal item={detailsItem} onClose={() => setDetailsItem(null)} />
 
             {/* Edit Modal */}
             <VoorwerpEditModal

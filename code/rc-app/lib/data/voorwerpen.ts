@@ -18,6 +18,16 @@ export const getVoorwerpen = cache(async () => {
             materiaal: true,
           },
         },
+        reparatieStatus: true,
+        cafedagVoorwerp: {
+          include: {
+            cafedag: {
+              include: {
+                cafe: true,
+              },
+            },
+          },
+        },
       },
       orderBy: {
         aanmeldingsDatum: 'desc',
