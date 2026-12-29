@@ -52,11 +52,8 @@ export default function LoginPage() {
   };
 
   const handleQRScan = async (data: string) => {
-    console.log('QR Scan received:', data);
-    
     // Prevent multiple simultaneous scans
     if (isLoading || scanCooldown) {
-      console.log('Already processing a scan or in cooldown, ignoring...');
       return;
     }
     
@@ -78,7 +75,6 @@ export default function LoginPage() {
       }
 
       const result = await loginWithQRToken(token);
-      console.log('Login result:', result);
 
       if (!result.success) {
         setError(result.error || 'Inloggen mislukt');
@@ -92,7 +88,6 @@ export default function LoginPage() {
 
       // Redirect based on user type
       const userType = result.user!.gebruikerType.typeNaam;
-      console.log('Redirecting user type:', userType);
       
       // Use globalThis.location for a hard redirect to prevent loop
       if (userType === 'Admin') {
@@ -120,6 +115,7 @@ export default function LoginPage() {
         {/* Illustration */}
         <div className="flex flex-col items-center gap-2.5">
           <svg
+            aria-hidden="true"
             className="w-60 h-60"
             viewBox="0 0 241 239"
             fill="none"
@@ -160,6 +156,7 @@ export default function LoginPage() {
         {/* Mobile: QR Code Option */}
         <div className="flex items-center gap-2.5 lg:hidden">
           <svg
+            aria-hidden="true"
             className="w-14 h-14 flex-shrink-0"
             viewBox="0 0 54 54"
             fill="none"

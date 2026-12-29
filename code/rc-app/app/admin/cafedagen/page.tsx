@@ -1,3 +1,4 @@
+import { requirePageRole } from '@/lib/auth-server';
 import BackButton from '../../components/BackButton';
 import { getCafedagen } from '@/lib/data/cafedagen';
 import CafeDagenClient from './CafeDagenClient';
@@ -6,6 +7,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default async function CafeDagenPage() {
+  await requirePageRole(['Admin']);
   const cafedagen = await getCafedagen();
 
   return (

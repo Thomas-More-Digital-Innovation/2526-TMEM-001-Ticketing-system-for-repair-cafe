@@ -1,6 +1,6 @@
-import { notFound, redirect } from 'next/navigation';
+import { requirePageRole } from '@/lib/auth-server';
+import { redirect } from 'next/navigation';
 import { getVoorwerpByVolgnummer } from '@/lib/data/voorwerpen';
-import ProtectedRoute from '@/app/components/ProtectedRoute';
 import HandleVoorwerpClient from './HandleVoorwerpClient';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +11,7 @@ export default async function HandleVoorwerpPage({
 }: {
   params: Promise<{ volgnummer: string }>;
 }) {
+  await requirePageRole(['Admin', 'Student']);
   const { volgnummer } = await params;
   
   // Fetch voorwerp data on server
@@ -21,8 +22,6 @@ export default async function HandleVoorwerpPage({
   }
 
   return (
-    <ProtectedRoute allowedRoles={['Admin', 'Student']}>
-      <HandleVoorwerpClient voorwerp={voorwerp} volgnummer={volgnummer} />
-    </ProtectedRoute>
+    <HandleVoorwerpClient voorwerp={voorwerp} volgnummer={volgnummer} />
   );
 }

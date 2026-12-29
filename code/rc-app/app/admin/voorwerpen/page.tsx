@@ -1,3 +1,4 @@
+import { requirePageRole } from '@/lib/auth-server';
 import BackButton from '../../components/BackButton';
 import { getVoorwerpen } from '@/lib/data/voorwerpen';
 import { getAfdelingen } from '@/lib/data/afdelingen';
@@ -8,6 +9,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default async function VoorwerpenPage() {
+  await requirePageRole(['Admin']);
   const voorwerpen = await getVoorwerpen();
   const afdelingen = await getAfdelingen();
   const statuses = await prisma.voorwerpStatus.findMany();

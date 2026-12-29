@@ -4,6 +4,8 @@ image:
   repository: ghcr.io/thomas-more-digital-innovation/2526-tmem-001-ticketing-system-for-repair-cafe-rc-app
   pullPolicy: Always
   tag: latest
+  # Optional immutable image digest, for example sha256:<digest>.
+  digest: ""
 
 imagePullSecrets: []
 nameOverride: ""
@@ -27,7 +29,7 @@ service:
   port: 3000
 
 ingress:
-  enabled: true
+  enabled: false
   className: traefik
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-cloudflare

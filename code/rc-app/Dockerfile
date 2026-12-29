@@ -1,16 +1,13 @@
 # Base stage with dependencies
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 WORKDIR /app
 
 # Install build dependencies for native modules
-RUN apk add --no-cache python3 make g++ openssl
+RUN apk add --no-cache g++ make openssl python3
 
-# Copy package files and prisma schema first
+# Install locked dependencies without lifecycle scripts
 COPY package*.json ./
-COPY prisma ./prisma
-
-# Install dependencies (postinstall will run prisma generate)
-RUN npm install --legacy-peer-deps
+RUN npm ci --ignore-scripts
 
 # Builder stage
 FROM base AS builder
@@ -19,11 +16,11 @@ WORKDIR /app
 # Copy source code
 COPY . .
 
-# Build the application
+# Generate the Prisma client and build the application
 RUN npm run build
 
 # Production stage
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
@@ -37,14 +34,11 @@ RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
 # Copy necessary files from builder
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/node_modules ./node_modules
-
-# Set correct permissions
-RUN chown -R nextjs:nodejs /app
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
 
 USER nextjs
 
@@ -53,5 +47,5 @@ EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
-# Run migrations and seed before starting the app
-CMD ["/bin/sh", "-c", "npm run db:migrate:deploy && node server.js"]
+# Apply pending migrations before starting the app
+CMD ["/bin/sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec node server.js"]

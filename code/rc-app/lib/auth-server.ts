@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
 import prisma from './prisma'
 
@@ -17,7 +18,12 @@ export interface AuthUser {
 const SESSION_COOKIE_NAME = 'rc_session'
 
 function getSessionSecret() {
-  return process.env.SESSION_SECRET || process.env.NEXTAUTH_SECRET || 'replace-this-dev-secret'
+  const secret = process.env.SESSION_SECRET || process.env.NEXTAUTH_SECRET
+  if (process.env.NODE_ENV === 'production' &&
+      (!secret || ['replace-this-dev-secret', 'replace-with-long-random-secret'].includes(secret))) {
+    throw new Error('Configure SESSION_SECRET for production')
+  }
+  return secret || 'replace-this-dev-secret'
 }
 
 function signPayload(payload: string): string {
@@ -62,8 +68,7 @@ function parseSessionIdFromToken(token: string): number | null {
     return Number.isNaN(sessionId) ? null : sessionId
   }
 
-  const legacySessionId = Number.parseInt(token, 10)
-  return Number.isNaN(legacySessionId) ? null : legacySessionId
+  return null
 }
 
 async function validateSessionToken(token: string): Promise<AuthUser | null> {
@@ -160,6 +165,14 @@ export async function getServerActionSessionId(): Promise<number | null> {
   }
 
   return parseSessionIdFromToken(token)
+}
+
+export async function requirePageRole(allowedRoles: string[]) {
+  try {
+    await getServerActionUser(allowedRoles)
+  } catch {
+    redirect('/login')
+  }
 }
 
 export function requireAuth(allowedRoles?: string[]) {
