@@ -5,7 +5,11 @@ import { cache } from 'react'
 export const getGebruikers = cache(async () => {
   try {
     const gebruikers = await prisma.gebruiker.findMany({
-      include: {
+      select: {
+        gebruikerId: true,
+        gebruikerNaam: true,
+        naam: true,
+        tableName: true,
         gebruikerType: true,
       },
     })

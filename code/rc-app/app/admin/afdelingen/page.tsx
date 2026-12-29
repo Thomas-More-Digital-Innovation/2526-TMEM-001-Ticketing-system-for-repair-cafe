@@ -1,3 +1,4 @@
+import { requirePageRole } from '@/lib/auth-server';
 import BackButton from '../../components/BackButton';
 import { getAfdelingen } from '@/lib/data/afdelingen';
 import AfdelingenClient from './AfdelingenClient';
@@ -6,6 +7,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default async function AfdelingenPage() {
+  await requirePageRole(['Admin']);
   const afdelingen = await getAfdelingen();
 
   return (

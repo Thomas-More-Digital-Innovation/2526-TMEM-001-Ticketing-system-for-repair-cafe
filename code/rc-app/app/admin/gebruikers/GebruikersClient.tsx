@@ -8,7 +8,7 @@ import ConfirmModal from '../../components/ConfirmModal';
 import QRLoginModal from '../../components/QRLoginModal';
 import GebruikerEditModal from '../../components/modals/GebruikerEditModal';
 import { generateQRLoginToken } from '@/lib/actions/gebruikers';
-import type { GebruikerWithType } from '@/lib/types';
+import type { getGebruikers } from '@/lib/data/gebruikers';
 import { getGebruikerTypeIdFromKey, getKeyFromDbName } from '@/lib/constants/gebruikers';
 import { Plus } from '@deemlol/next-icons';
 
@@ -22,7 +22,7 @@ interface TableRow {
 }
 
 interface GebruikersClientProps {
-  readonly gebruikers: GebruikerWithType[];
+  readonly gebruikers: Awaited<ReturnType<typeof getGebruikers>>;
 }
 
 export default function GebruikersClient({ gebruikers }: GebruikersClientProps) {

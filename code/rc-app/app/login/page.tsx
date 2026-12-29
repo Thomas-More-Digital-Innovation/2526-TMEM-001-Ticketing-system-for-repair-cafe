@@ -52,11 +52,8 @@ export default function LoginPage() {
   };
 
   const handleQRScan = async (data: string) => {
-    console.log('QR Scan received:', data);
-    
     // Prevent multiple simultaneous scans
     if (isLoading || scanCooldown) {
-      console.log('Already processing a scan or in cooldown, ignoring...');
       return;
     }
     
@@ -78,7 +75,6 @@ export default function LoginPage() {
       }
 
       const result = await loginWithQRToken(token);
-      console.log('Login result:', result);
 
       if (!result.success) {
         setError(result.error || 'Inloggen mislukt');
@@ -92,7 +88,6 @@ export default function LoginPage() {
 
       // Redirect based on user type
       const userType = result.user!.gebruikerType.typeNaam;
-      console.log('Redirecting user type:', userType);
       
       // Use globalThis.location for a hard redirect to prevent loop
       if (userType === 'Admin') {

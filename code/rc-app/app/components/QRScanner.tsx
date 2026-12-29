@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { QrReader } from 'react-qr-reader';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
+import { BrowserQRCodeReader, type IScannerControls } from '@zxing/browser';
 import Button from './Button';
 
 interface QRScannerProps {
@@ -10,173 +10,82 @@ interface QRScannerProps {
 }
 
 export default function QRScanner({ onScan, onClose }: QRScannerProps) {
-  const [error, setError] = useState<string>('');
-  const [hasScanned, setHasScanned] = useState<boolean>(false);
-  const [permissionStatus, setPermissionStatus] = useState<'prompt' | 'granted' | 'denied' | 'checking'>('checking');
-  const isMountedRef = useRef(true);
-  const streamRef = useRef<MediaStream | null>(null);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const handleScan = useEffectEvent(onScan);
 
-  // Check and request camera permission
   useEffect(() => {
-    isMountedRef.current = true;
-    
-    const checkPermission = async () => {
-      // Check if mediaDevices API is available
+    const video = videoRef.current;
+    if (!video) return;
+
+    let active = true;
+    let scanned = false;
+    let stream: MediaStream | undefined;
+    let controls: IScannerControls | undefined;
+
+    function stopCamera() {
+      controls?.stop();
+      stream?.getTracks().forEach(track => track.stop());
+    }
+
+    async function startCamera(preview: HTMLVideoElement) {
       if (!navigator.mediaDevices?.getUserMedia) {
-        if (isMountedRef.current) {
-          setPermissionStatus('denied');
-          setError('Camera API niet beschikbaar. Gebruik HTTPS of localhost.');
-        }
+        setError('Camera API niet beschikbaar. Gebruik HTTPS of localhost.');
         return;
       }
 
       try {
-        // Request camera permission
-        const stream = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: 'environment' } 
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
         });
-        
-        if (!isMountedRef.current) {
-          // Component unmounted, clean up
-          stream.getTracks().forEach(track => track.stop());
+        if (!active) {
+          stopCamera();
           return;
         }
-        
-        // Permission granted, stop the stream as QrReader will create its own
-        stream.getTracks().forEach(track => track.stop());
-        
-        setPermissionStatus('granted');
-        setError('');
-      } catch (err) {
-        console.error('Camera permission error:', err);
-        if (isMountedRef.current && err instanceof Error) {
-          if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-            setPermissionStatus('denied');
-            setError('Cameratoegang geweigerd. Geef toestemming om QR codes te scannen.');
-          } else if (err.name === 'NotFoundError') {
-            setPermissionStatus('denied');
-            setError('Geen camera gevonden op dit apparaat.');
-          } else {
-            setPermissionStatus('denied');
-            setError('Kon camera niet openen. Controleer de permissies.');
-          }
+
+        const reader = new BrowserQRCodeReader();
+        controls = await reader.decodeFromStream(stream, preview, (result, _error, scanner) => {
+          if (!active || scanned || !result) return;
+
+          scanned = true;
+          scanner.stop();
+          stopCamera();
+          handleScan(result.getText());
+        });
+        if (active && !scanned) {
+          setReady(true);
+        } else {
+          stopCamera();
         }
-      }
-    };
+      } catch (error) {
+        stopCamera();
+        if (!active || scanned) return;
 
-    checkPermission();
-    
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
-  const handleScan = (result: any) => {
-    console.log('handleScan called, result:', result?.text, 'hasScanned:', hasScanned);
-    if (result && !hasScanned && isMountedRef.current) {
-      // Prevent multiple scans
-      console.log('Processing scan...');
-      setHasScanned(true);
-      // Small delay to prevent race conditions
-      setTimeout(() => {
-        if (isMountedRef.current) {
-          onScan(result.text);
-        }
-      }, 100);
-    }
-  };
-
-  const retryPermission = async () => {
-    setError('');
-    setPermissionStatus('checking');
-
-    // Check if mediaDevices API is available
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setPermissionStatus('denied');
-      setError('Camera API niet beschikbaar. Gebruik HTTPS of localhost.');
-      return;
-    }
-    
-    try {
-      // Request camera permission again
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { facingMode: 'environment' } 
-      });
-      
-      // Permission granted, stop the stream as QrReader will create its own
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
-      
-      setPermissionStatus('granted');
-    } catch (err) {
-      console.error('Camera permission error on retry:', err);
-      if (err instanceof Error) {
-        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-          setPermissionStatus('denied');
-          setError('Cameratoegang nog steeds geweigerd. Klik op het camera-icoontje in de adresbalk en sta toegang toe.');
-        } else if (err.name === 'NotFoundError') {
-          setPermissionStatus('denied');
+        if (error instanceof Error && error.name === 'NotAllowedError') {
+          setError('Cameratoegang geweigerd. Geef toestemming om QR codes te scannen.');
+        } else if (error instanceof Error && error.name === 'NotFoundError') {
           setError('Geen camera gevonden op dit apparaat.');
         } else {
-          setPermissionStatus('denied');
           setError('Kon camera niet openen. Controleer de permissies.');
         }
       }
     }
-  };
 
-  const stopCamera = () => {
-    try {
-      // Find the video element and stop all tracks
-      const videoElement = document.getElementById('qr-video') as HTMLVideoElement;
-      if (videoElement?.srcObject) {
-        const stream = videoElement.srcObject as MediaStream;
-        const tracks = stream.getTracks();
-        tracks.forEach(track => {
-          try {
-            if (track.readyState === 'live') {
-              track.stop();
-              console.log('Stopped track:', track.kind);
-            }
-          } catch (err) {
-            console.error('Error stopping individual track:', err);
-          }
-        });
-        videoElement.srcObject = null;
-      }
-      
-      // Also clean up stored stream if any
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => {
-          try {
-            if (track.readyState === 'live') {
-              track.stop();
-            }
-          } catch (err) {
-            console.error('Error stopping stored track:', err);
-          }
-        });
-        streamRef.current = null;
-      }
-    } catch (err) {
-      console.error('Error stopping camera:', err);
-    }
-  };
+    void startCamera(video);
 
-  const handleClose = () => {
-    isMountedRef.current = false;
-    stopCamera();
-    onClose();
-  };
-
-  useEffect(() => {
-    // Cleanup on unmount
     return () => {
-      isMountedRef.current = false;
+      active = false;
       stopCamera();
     };
-  }, []);
+  }, [attempt]);
+
+  function retryPermission() {
+    setError('');
+    setReady(false);
+    setAttempt(previous => previous + 1);
+  }
 
   return (
     <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
@@ -184,7 +93,7 @@ export default function QRScanner({ onScan, onClose }: QRScannerProps) {
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-white text-xl font-semibold">Scan QR Code</h2>
           <button
-            onClick={handleClose}
+            onClick={onClose}
             className="text-white hover:text-gray-300"
             aria-label="Sluiten"
           >
@@ -210,7 +119,7 @@ export default function QRScanner({ onScan, onClose }: QRScannerProps) {
           </div>
         )}
 
-        {permissionStatus === 'checking' && (
+        {!ready && !error && (
           <div className="mb-4 rounded-lg bg-black aspect-square flex items-center justify-center">
             <div className="text-center text-white">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
@@ -219,7 +128,7 @@ export default function QRScanner({ onScan, onClose }: QRScannerProps) {
           </div>
         )}
 
-        {permissionStatus === 'denied' && (
+        {error && (
           <div className="mb-4 rounded-lg bg-black p-6 flex items-center justify-center">
             <div className="text-center text-white">
               <svg
@@ -256,35 +165,16 @@ export default function QRScanner({ onScan, onClose }: QRScannerProps) {
           </div>
         )}
 
-        {permissionStatus === 'granted' && (
-          <>
-            <div className="mb-4 rounded-lg overflow-hidden bg-black aspect-square">
-              <QrReader
-                constraints={{ 
-                  facingMode: 'environment'
-                }}
-                onResult={handleScan}
-                videoId="qr-video"
-                scanDelay={300}
-                videoStyle={{ 
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover'
-                }}
-                containerStyle={{ 
-                  width: '100%',
-                  height: '100%'
-                }}
-              />
-            </div>
-
-            <p className="text-gray-400 text-sm text-center mb-4">
-              Houd de QR code voor de camera
-            </p>
-          </>
+        <div className={ready && !error ? 'mb-4 rounded-lg overflow-hidden bg-black aspect-square' : 'hidden'}>
+          <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
+        </div>
+        {ready && !error && (
+          <p className="text-gray-400 text-sm text-center mb-4">
+            Houd de QR code voor de camera
+          </p>
         )}
 
-        <Button variant="primary" onClick={handleClose} className="w-full">
+        <Button variant="primary" onClick={onClose} className="w-full">
           Annuleren
         </Button>
       </div>

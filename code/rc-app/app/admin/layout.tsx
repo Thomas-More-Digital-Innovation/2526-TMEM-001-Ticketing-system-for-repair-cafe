@@ -1,11 +1,6 @@
-"use client";
+import { requirePageRole } from '@/lib/auth-server';
 
-import ProtectedRoute from '../components/ProtectedRoute';
-
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <ProtectedRoute allowedRoles={["Admin"]}>
-      {children}
-    </ProtectedRoute>
-  );
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  await requirePageRole(['Admin']);
+  return children;
 }
