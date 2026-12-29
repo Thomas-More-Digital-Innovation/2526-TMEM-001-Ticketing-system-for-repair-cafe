@@ -98,6 +98,7 @@ export default function QRScanner({ onScan, onClose }: QRScannerProps) {
             aria-label="Sluiten"
           >
             <svg
+              aria-hidden="true"
               className="w-6 h-6"
               fill="none"
               stroke="currentColor"
@@ -132,6 +133,7 @@ export default function QRScanner({ onScan, onClose }: QRScannerProps) {
           <div className="mb-4 rounded-lg bg-black p-6 flex items-center justify-center">
             <div className="text-center text-white">
               <svg
+                aria-hidden="true"
                 className="w-16 h-16 mx-auto mb-4 text-yellow-500"
                 fill="none"
                 stroke="currentColor"

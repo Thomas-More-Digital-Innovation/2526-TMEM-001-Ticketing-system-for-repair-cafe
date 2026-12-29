@@ -3,14 +3,11 @@ FROM node:24-alpine AS base
 WORKDIR /app
 
 # Install build dependencies for native modules
-RUN apk add --no-cache python3 make g++ openssl
+RUN apk add --no-cache g++ make openssl python3
 
-# Copy package files and prisma schema first
+# Install locked dependencies without lifecycle scripts
 COPY package*.json ./
-COPY prisma ./prisma
-
-# Install dependencies (postinstall will run prisma generate)
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 # Builder stage
 FROM base AS builder
@@ -19,7 +16,7 @@ WORKDIR /app
 # Copy source code
 COPY . .
 
-# Build the application
+# Generate the Prisma client and build the application
 RUN npm run build
 
 # Production stage
