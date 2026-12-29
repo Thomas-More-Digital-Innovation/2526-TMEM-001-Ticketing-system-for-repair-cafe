@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { VOORWERP_FIELDS, type VoorwerpDetails } from '@/lib/voorwerpenExport';
 import Button from '../Button';
 
@@ -9,16 +10,24 @@ interface VoorwerpDetailsModalProps {
 }
 
 export default function VoorwerpDetailsModal({ item, onClose }: VoorwerpDetailsModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const isOpen = item !== null;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (isOpen && dialog && !dialog.open) dialog.showModal();
+  }, [isOpen]);
+
   if (!item) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="voorwerp-details-title"
-        className="w-full max-w-[658px] max-h-full overflow-y-auto rounded-2xl bg-[#05293D] p-8 flex flex-col gap-5"
-      >
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      aria-labelledby="voorwerp-details-title"
+      className="m-auto w-[calc(100%-2rem)] max-w-[658px] max-h-[calc(100%-2rem)] overflow-y-auto rounded-2xl bg-[#05293D] p-8 backdrop:bg-black/50"
+    >
+      <div className="flex flex-col gap-5">
         <h2 id="voorwerp-details-title" className="text-white font-inter text-xl font-bold">
           Voorwerp {item.volgnummer}
         </h2>
@@ -30,10 +39,10 @@ export default function VoorwerpDetailsModal({ item, onClose }: VoorwerpDetailsM
             </div>
           ))}
         </dl>
-        <Button variant="secondary" className="h-12" onClick={onClose}>
+        <Button variant="secondary" className="h-12" onClick={() => dialogRef.current?.close()}>
           Sluiten
         </Button>
       </div>
-    </div>
+    </dialog>
   );
 }
