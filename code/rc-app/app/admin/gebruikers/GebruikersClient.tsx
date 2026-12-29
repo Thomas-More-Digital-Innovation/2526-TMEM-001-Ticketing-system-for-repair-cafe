@@ -109,6 +109,7 @@ export default function GebruikersClient({ gebruikers }: GebruikersClientProps) 
       const { updateGebruiker } = await import('@/lib/actions/gebruikers');
       const result = await updateGebruiker(selectedItem.id, {
         naam: data.name,
+        ...(data.username && { gebruikerNaam: data.username.trim() }),
         ...(data.password && { wachtwoord: data.password }),
         ...(data.tableName && { tableName: data.tableName }),
         gebruikerTypeId,
@@ -123,7 +124,7 @@ export default function GebruikersClient({ gebruikers }: GebruikersClientProps) 
       // Create new - need username
       const gebruikerNaam = data.type === 'student' && data.tableName
         ? data.tableName.toLowerCase().replaceAll(/\s+/g, '-')
-        : data.username || data.name.toLowerCase().replaceAll(/\s+/g, '');
+        : data.username?.trim() || data.name.toLowerCase().replaceAll(/\s+/g, '');
       const { createGebruiker } = await import('@/lib/actions/gebruikers');
       const result = await createGebruiker({
         gebruikerNaam,

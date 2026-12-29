@@ -46,7 +46,7 @@ export default function CafeDagenClient({ cafedagen }: CafeDagenClientProps) {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [selectedItem, setSelectedItem] = useState<TableRow | null>(null);
-    const [modalTitle, setModalTitle] = useState('CafeDag bewerken');
+    const [modalTitle, setModalTitle] = useState('Cafédag bewerken');
 
     const columns = [
         { key: 'startDate', header: 'Start Datum' },
@@ -72,13 +72,13 @@ export default function CafeDagenClient({ cafedagen }: CafeDagenClientProps) {
 
     const handleEdit = (item: TableRow) => {
         setSelectedItem(item);
-        setModalTitle('CafeDag bewerken');
+        setModalTitle('Cafédag bewerken');
         setShowEditModal(true);
     };
 
     const handleAdd = () => {
         setSelectedItem(null);
-        setModalTitle('CafeDag toevoegen');
+        setModalTitle('Cafédag toevoegen');
         setShowEditModal(true);
     };
 

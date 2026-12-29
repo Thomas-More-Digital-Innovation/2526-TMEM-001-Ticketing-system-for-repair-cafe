@@ -16,7 +16,7 @@ export default async function CafeDagenPage() {
       <div className="flex items-center justify-between p-2.5 mb-5">
         <BackButton />
         <h1 className="text-white font-open-sans text-3xl lg:text-4xl font-normal">
-          CafeDagen beheren
+          Cafédagen beheren
         </h1>
         <div className="w-[100px]" />
       </div>

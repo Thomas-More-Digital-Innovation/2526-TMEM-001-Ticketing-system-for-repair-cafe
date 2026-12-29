@@ -27,7 +27,7 @@ export default function CafeDagEditModal({
   item,
   onConfirm,
   onCancel,
-  title = 'CafeDag bewerken'
+  title = 'Cafédag bewerken'
 }: CafeDagEditModalProps) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
